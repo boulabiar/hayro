@@ -1,5 +1,5 @@
 use crate::CacheKey;
-use crate::font::blob::{CffFontBlob, OpenTypeFontBlob};
+use crate::font::blob::{CffFontBlob, OpenTypeFontBlob, RawFontData};
 use crate::font::cmap::CMap;
 use crate::font::generated::{glyph_names, mac_os_roman, mac_roman};
 use crate::font::{Encoding, FontFlags, glyph_name_to_unicode, read_to_unicode, unicode_from_name};
@@ -86,6 +86,11 @@ impl TrueTypeFont {
 
     pub(crate) fn outline_glyph(&self, glyph: GlyphId) -> BezPath {
         self.base_font.outline_glyph(glyph)
+    }
+
+    /// Get the raw font data for use with external renderers like Blend2D.
+    pub fn raw_data(&self) -> RawFontData {
+        self.base_font.raw_data()
     }
 
     fn is_non_symbolic(&self) -> bool {

@@ -46,6 +46,7 @@ pub type FontData = Arc<dyn AsRef<[u8]> + Send + Sync>;
 
 use crate::font::cmap::{CMap, parse_cmap};
 use crate::util::hash128;
+pub use crate::font::blob::RawFontData;
 pub use standard_font::StandardFont;
 
 /// A glyph that can be drawn.
@@ -130,6 +131,29 @@ impl OutlineGlyph {
     /// See [`Glyph::as_unicode`] for details on the fallback chain used.
     pub fn as_unicode(&self) -> Option<char> {
         self.font.char_code_to_unicode(self.char_code)
+    }
+
+    /// Get the raw font data for use with external renderers like Blend2D.
+    ///
+    /// Returns `None` for Type1 fonts as they use a format that Blend2D doesn't support.
+    /// TrueType and Type0 (CID) fonts return the raw TTF/OTF/CFF bytes.
+    pub fn raw_data(&self) -> Option<RawFontData> {
+        self.font.raw_data()
+    }
+
+    /// Get the glyph ID for this glyph.
+    ///
+    /// This can be used with external font renderers to render the glyph.
+    pub fn glyph_id(&self) -> u32 {
+        self.id.to_u32()
+    }
+
+    /// Get the character code for this glyph.
+    ///
+    /// This is the PDF character code which can be used with font shaping
+    /// APIs to get the correct glyph index.
+    pub fn char_code(&self) -> u32 {
+        self.char_code
     }
 }
 

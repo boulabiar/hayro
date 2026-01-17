@@ -67,6 +67,14 @@ impl CffFontBlob {
         Some(Self(Arc::new(yoke)))
     }
 
+    /// Get the raw font data for use with external renderers like Blend2D.
+    pub fn raw_data(&self) -> RawFontData {
+        RawFontData {
+            data: self.0.backing_cart().clone(),
+            face_index: 0, // CFF fonts don't have collections
+        }
+    }
+
     pub(crate) fn table(&self) -> &cff::Table<'_> {
         &self.0.as_ref().get().table
     }
@@ -87,11 +95,39 @@ impl CffFontBlob {
 
 /// A font blob for OpenType fonts.
 #[derive(Clone)]
-pub(crate) struct OpenTypeFontBlob(Arc<OpenTypeFontYoke>);
+pub(crate) struct OpenTypeFontBlob {
+    yoke: Arc<OpenTypeFontYoke>,
+    face_index: u32,
+}
 
 impl Debug for OpenTypeFontBlob {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(f, "OpenType Font {{ .. }}")
+        write!(f, "OpenType Font {{ face_index: {} }}", self.face_index)
+    }
+}
+
+/// Information about raw font data for external renderers.
+#[derive(Clone)]
+pub struct RawFontData {
+    /// The raw font file bytes (TTF/OTF/TTC).
+    data: FontData,
+    /// The face index within the font file (for font collections).
+    pub face_index: u32,
+}
+
+impl std::fmt::Debug for RawFontData {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RawFontData")
+            .field("size", &self.data.as_ref().as_ref().len())
+            .field("face_index", &self.face_index)
+            .finish()
+    }
+}
+
+impl RawFontData {
+    /// Get the raw font bytes.
+    pub fn as_bytes(&self) -> &[u8] {
+        self.data.as_ref().as_ref()
     }
 }
 
@@ -140,25 +176,36 @@ impl OpenTypeFontBlob {
                 }
             });
 
-        Some(Self(Arc::new(font_ref_yoke)))
+        Some(Self {
+            yoke: Arc::new(font_ref_yoke),
+            face_index: index,
+        })
+    }
+
+    /// Get the raw font data for use with external renderers like Blend2D.
+    pub fn raw_data(&self) -> RawFontData {
+        RawFontData {
+            data: self.yoke.backing_cart().clone(),
+            face_index: self.face_index,
+        }
     }
 
     pub(crate) fn font_ref(&self) -> &FontRef<'_> {
-        &self.0.as_ref().get().font_ref
+        &self.yoke.as_ref().get().font_ref
     }
 
     pub(crate) fn glyph_metrics(&self) -> &GlyphMetrics<'_> {
-        &self.0.as_ref().get().glyph_metrics
+        &self.yoke.as_ref().get().glyph_metrics
     }
 
     fn outline_glyphs(&self) -> &OutlineGlyphCollection<'_> {
-        &self.0.as_ref().get().outline_glyphs
+        &self.yoke.as_ref().get().outline_glyphs
     }
 
     pub(crate) fn outline_glyph(&self, glyph: GlyphId) -> BezPath {
         let mut path = OutlinePath::new();
 
-        let draw_settings = if let Some(instance) = self.0.get().hinting_instance.as_ref() {
+        let draw_settings = if let Some(instance) = self.yoke.get().hinting_instance.as_ref() {
             // Note: We always hint at the font size `UNITS_PER_EM`, which obviously isn't very useful. We don't do this
             // for better text quality (right now), but instead because there are some PDFs with obscure fonts that
             // actually render wrongly if hinting is disabled!

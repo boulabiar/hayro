@@ -1,5 +1,5 @@
 use crate::CacheKey;
-use crate::font::blob::{CffFontBlob, OpenTypeFontBlob};
+use crate::font::blob::{CffFontBlob, OpenTypeFontBlob, RawFontData};
 use crate::font::cmap::{CMap, parse_cmap};
 use crate::font::read_to_unicode;
 use hayro_syntax::object::Dict;
@@ -154,6 +154,11 @@ impl Type0Font {
 
         None
     }
+
+    /// Get the raw font data for use with external renderers like Blend2D.
+    pub fn raw_data(&self) -> RawFontData {
+        self.font_type.raw_data()
+    }
 }
 
 impl CacheKey for Type0Font {
@@ -207,6 +212,14 @@ impl FontType {
         warn!("CID font didn't have an embededd font file");
 
         None
+    }
+
+    /// Get the raw font data for use with external renderers like Blend2D.
+    fn raw_data(&self) -> RawFontData {
+        match self {
+            Self::TrueType(blob) => blob.raw_data(),
+            Self::Cff(blob) => blob.raw_data(),
+        }
     }
 }
 

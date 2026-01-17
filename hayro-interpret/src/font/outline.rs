@@ -1,4 +1,5 @@
 use crate::CacheKey;
+use crate::font::blob::RawFontData;
 use crate::font::cid::Type0Font;
 use crate::font::true_type::TrueTypeFont;
 use crate::font::type1::Type1Font;
@@ -116,6 +117,18 @@ impl OutlineFont {
             Self::Type1(t) => t.char_code_to_unicode(char_code),
             Self::TrueType(t) => t.char_code_to_unicode(char_code),
             Self::Type0(t) => t.char_code_to_unicode(char_code),
+        }
+    }
+
+    /// Get the raw font data for use with external renderers like Blend2D.
+    ///
+    /// Returns `None` for Type1 fonts as they use a format that Blend2D doesn't support.
+    /// TrueType and Type0 (CID) fonts return the raw TTF/OTF/CFF bytes.
+    pub fn raw_data(&self) -> Option<RawFontData> {
+        match self {
+            Self::Type1(_) => None, // Type1 format not supported by Blend2D
+            Self::TrueType(t) => Some(t.raw_data()),
+            Self::Type0(t) => Some(t.raw_data()),
         }
     }
 }
